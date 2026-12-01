@@ -1,0 +1,32 @@
+alias: Restart HA for pending updates (3-5 AM)
+description: Between 03:00 and 05:00, if a 'restart required' repair issue is open (e.g. after a HACS
+  update) and no update is installing, restart HA. Checked every 15 min in the window so an in-progress
+  install delays rather than skips it. HA validates config before restarting.
+triggers:
+- trigger: time_pattern
+  hours: /1
+- trigger: template
+  value_template: '{{ issues().values() | selectattr(''issue_id'',''search'',''restart_required'') | selectattr(''dismissed_version'',''none'')
+    | list | count > 0 }}'
+conditions:
+- condition: time
+  after: 03:00:00
+  before: 05:00:00
+- condition: template
+  value_template: '{{ issues().values() | selectattr(''issue_id'',''search'',''restart_required'') | selectattr(''dismissed_version'',''none'')
+    | list | count > 0 }}'
+- condition: template
+  value_template: '{{ states.update | selectattr(''attributes.in_progress'',''eq'',true) | list | count
+    == 0 }}'
+actions:
+- action: notify.send_message
+  data:
+    title: Restarting Home Assistant
+    message: Restarting HA to finish a pending update.
+  target:
+    entity_id:
+    - notify.phone
+- delay: 00:00:10
+- action: homeassistant.restart
+  data: {}
+mode: single

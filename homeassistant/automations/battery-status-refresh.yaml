@@ -1,0 +1,26 @@
+alias: Battery Status Refresh
+description: Wakes the front door lock and forces a poll refresh on lock, keypad, and camera battery sensors
+triggers:
+- at: 06:00:00
+  trigger: time
+conditions: []
+actions:
+- action: button.press
+  data: {}
+  target:
+    entity_id: button.front_door_wake
+- delay:
+    seconds: 10
+- target:
+    entity_id:
+    - sensor.front_door_battery
+    - sensor.front_door_keypad_battery
+    - sensor.front_door_camera_battery
+    - button.tucson_force_refresh
+  action: homeassistant.update_entity
+  data:
+    entity_id:
+    - sensor.front_door_keypad_battery
+    - sensor.front_door_camera_battery
+    - sensor.front_door_battery
+mode: single

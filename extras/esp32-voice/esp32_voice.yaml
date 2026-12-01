@@ -1,0 +1,221 @@
+substitutions:
+  name: homemaster-voice
+  friendly_name: HomeMaster Voice
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  min_version: 2024.6.0
+  on_boot:
+    priority: 600
+    then:
+      - light.turn_on:
+          id: led_ring
+          effect: "Pulse"
+          red: 0%
+          green: 0%
+          blue: 100%
+
+esp32:
+  board: esp32-s3-devkitc-1
+  variant: esp32s3
+  flash_size: 16MB
+  framework:
+    type: esp-idf
+    sdkconfig_options:
+      CONFIG_ESP32S3_DEFAULT_CPU_FREQ_240: "y"
+      CONFIG_ESP32S3_DATA_CACHE_64KB: "y"
+      CONFIG_ESP32S3_INSTRUCTION_CACHE_32KB: "y"
+      CONFIG_ESP_TASK_WDT_TIMEOUT_S: "30"
+
+psram:
+  mode: octal
+  speed: 80MHz
+
+# WiFi — update with your credentials
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "HomeMaster Voice Fallback"
+    password: "homemaster"
+
+logger:
+  level: DEBUG
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+# ─── Audio: Microphone ───────────────────────────────────────────
+i2s_audio:
+  - id: i2s_mic
+    i2s_lrclk_pin: GPIO7
+    i2s_bclk_pin: GPIO6
+
+  - id: i2s_spk
+    i2s_lrclk_pin: GPIO9
+    i2s_bclk_pin: GPIO10
+
+microphone:
+  - platform: i2s_audio
+    id: mic
+    i2s_audio_id: i2s_mic
+    i2s_din_pin: GPIO4
+    adc_type: external
+    pdm: false
+
+# ─── Audio: Speaker ──────────────────────────────────────────────
+speaker:
+  - platform: i2s_audio
+    id: spk
+    i2s_audio_id: i2s_spk
+    i2s_dout_pin: GPIO8
+    dac_type: external
+
+# ─── Wake Word (on-device, no cloud) ─────────────────────────────
+micro_wake_word:
+  models:
+    - model: hey_jarvis
+  on_wake_word_detected:
+    - voice_assistant.start: {}
+    - light.turn_on:
+        id: led_ring
+        effect: "Spin"
+        red: 0%
+        green: 80%
+        blue: 100%
+
+# ─── Voice Assistant → your Beelink server ───────────────────────
+voice_assistant:
+  id: va
+  microphone: mic
+  speaker: spk
+  noise_suppression_level: 2
+  auto_gain: 31dBFS
+  volume_multiplier: 4.0
+
+  on_listening:
+    - light.turn_on:
+        id: led_ring
+        effect: "Spin"
+        red: 0%
+        green: 80%
+        blue: 100%
+
+  on_stt_end:
+    - light.turn_on:
+        id: led_ring
+        effect: "Pulse"
+        red: 100%
+        green: 60%
+        blue: 0%
+
+  on_tts_start:
+    - light.turn_on:
+        id: led_ring
+        effect: "Solid"
+        red: 0%
+        green: 100%
+        blue: 30%
+
+  on_end:
+    - light.turn_on:
+        id: led_ring
+        effect: "Pulse"
+        red: 0%
+        green: 0%
+        blue: 100%
+
+  on_error:
+    - light.turn_on:
+        id: led_ring
+        effect: "Pulse"
+        red: 100%
+        green: 0%
+        blue: 0%
+    - delay: 3s
+    - light.turn_on:
+        id: led_ring
+        effect: "Pulse"
+        red: 0%
+        green: 0%
+        blue: 100%
+
+# ─── LED Ring (WS2812B 12-bit) ───────────────────────────────────
+light:
+  - platform: esp32_rmt_led_strip
+    id: led_ring
+    pin: GPIO21
+    num_leds: 12
+    rmt_channel: 0
+    chipset: WS2812
+    name: "Voice LED Ring"
+    rgb_order: GRB
+    restore_mode: ALWAYS_OFF
+    default_transition_length: 0s
+    effects:
+      - pulse:
+          name: "Pulse"
+          transition_length: 600ms
+          update_interval: 600ms
+      - addressable_spin:
+          name: "Spin"
+          speed: 4
+          scan_width: 3
+      - addressable_solid:
+          name: "Solid"
+
+# ─── Rotary Encoder (volume) ─────────────────────────────────────
+sensor:
+  - platform: rotary_encoder
+    name: "Volume Encoder"
+    pin_a: GPIO16
+    pin_b: GPIO18
+    on_value:
+      then:
+        - lambda: |-
+            float vol = id(spk).get_volume();
+            vol = clamp(vol + (x > 0 ? 0.05f : -0.05f), 0.0f, 1.0f);
+            id(spk).set_volume(vol);
+
+# ─── Encoder button (centre press = mute toggle) ─────────────────
+binary_sensor:
+  - platform: gpio
+    pin:
+      number: GPIO0
+      mode: INPUT_PULLUP
+      inverted: true
+    name: "Encoder Button"
+    on_press:
+      then:
+        - voice_assistant.stop: {}
+
+  - platform: gpio
+    pin:
+      number: GPIO20
+      mode: INPUT_PULLUP
+      inverted: true
+    name: "Mute Switch"
+    on_press:
+      then:
+        - micro_wake_word.stop: {}
+        - light.turn_on:
+            id: led_ring
+            effect: "Solid"
+            red: 100%
+            green: 0%
+            blue: 0%
+    on_release:
+      then:
+        - micro_wake_word.start: {}
+        - light.turn_on:
+            id: led_ring
+            effect: "Pulse"
+            red: 0%
+            green: 0%
+            blue: 100%

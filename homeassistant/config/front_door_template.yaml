@@ -1,0 +1,40 @@
+# Front Door — unified template binary sensor
+# Merges SwitchBot Cloud (Bluetooth) + Matter lock into one entity.
+#
+# Add this block to /config/configuration.yaml, or paste into
+# an existing `template:` section (omit the top-level `template:` key
+# if one already exists — just append the list item).
+#
+# After saving, run: Developer Tools → YAML → Check Configuration,
+# then reload Template Entities (or restart HA).
+
+template:
+  - binary_sensor:
+      - name: "Front Door Locked"
+        unique_id: front_door_combined_lock
+        device_class: lock
+        # HA convention: on = unlocked (problem), off = locked (safe)
+        # Conservative: shows unlocked if EITHER source says unlocked.
+        state: >
+          {{ is_state('lock.door_lock', 'unlocked')
+             or is_state('lock.front_door_lock', 'unlocked') }}
+        icon: >
+          {% if is_state('lock.door_lock', 'locked')
+             and is_state('lock.front_door_lock', 'locked') %}
+            mdi:lock
+          {% else %}
+            mdi:lock-open
+          {% endif %}
+        attributes:
+          # --- SwitchBot (Bluetooth) ---
+          switchbot_lock: "{{ states('lock.door_lock') }}"
+          door_open: "{{ is_state('binary_sensor.door_lock_door', 'on') }}"
+          battery_pct: "{{ states('sensor.door_lock_battery') | int(0) }}"
+          calibration_ok: "{{ is_state('binary_sensor.door_lock_calibration', 'off') }}"
+          # --- Matter ---
+          matter_lock: "{{ states('lock.front_door_lock') }}"
+          actuator_active: "{{ is_state('binary_sensor.lock_ultra_8d_actuator', 'on') }}"
+          operating_mode: "{{ states('select.lock_ultra_8d_operating_mode') }}"
+          # --- Health ---
+          locks_in_sync: >
+            {{ states('lock.door_lock') == states('lock.front_door_lock') }}

@@ -1,0 +1,32 @@
+alias: 'X1C: Print Completion Alert'
+description: Announce when X1C finishes printing, with AMS filament warning if any tray is below 10%
+triggers:
+- device_id: DEVICE_ID_5
+  domain: bambu_lab
+  type: event_print_finished
+  trigger: device
+conditions: []
+actions:
+- action: tts.speak
+  data:
+    cache: true
+    media_player_entity_id: media_player.home_announcements
+    message: Your 3D Print has finished!
+  target:
+    device_id: DEVICE_ID_1
+- action: notify.mobile_app_phone
+  data:
+    title: '{% set ns = namespace(low=[]) %}{% for i in [1,2,3,4] %}{% set r = state_attr("sensor.x1c_SERIAL_ams_1_tray_"
+      ~ i, "remain") | int(100) %}{% if r < 10 %}{% set ns.low = ns.low + [i] %}{% endif %}{% endfor %}{%
+      if ns.low | length > 0 %}🖨️⚠️ Print Complete — Low Filament{% else %}🖨️ Print Complete{% endif %}'
+    message: '{% set task = states("sensor.x1c_SERIAL_task_name") %}{{ task }}
+
+      {% set ns = namespace(low=[]) %}{% for i in [1,2,3,4] %}{% set r = state_attr("sensor.x1c_SERIAL_ams_1_tray_"
+      ~ i, "remain") | int(100) %}{% set name = states("sensor.x1c_SERIAL_ams_1_tray_" ~ i) %}{% if r
+      < 10 %}{% set ns.low = ns.low + ["Tray " ~ i ~ " (" ~ name ~ "): " ~ r ~ "%"] %}{% endif %}{% endfor
+      %}{% if ns.low | length > 0 %}⚠️ Low filament — prepare for swap:
+
+      {{ ns.low | join("
+
+      ") }}{% else %}All AMS filament levels OK.{% endif %}'
+mode: single

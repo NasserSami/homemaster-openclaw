@@ -1,0 +1,11 @@
+alias: 'System: Notify if AI Suggester Disconnects'
+description: Sends a notification if the AI provider status changes from connected.
+triggers:
+- entity_id: sensor.ai_automation_suggester_google_ai_provider_status_google
+  to: disconnected
+  trigger: state
+actions:
+- data:
+    title: AI Suggester Alert
+    message: The AI Automation Suggester has disconnected. Check your API key or internet connection.
+  action: notify.persistent_notification

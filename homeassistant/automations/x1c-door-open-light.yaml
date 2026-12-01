@@ -1,0 +1,52 @@
+alias: 'X1C: Door Open Light'
+description: Turns on the X1C printer's internal light when the enclosure door is opened and the printer
+  is idle.
+triggers:
+- trigger: state
+  entity_id:
+  - binary_sensor.x1c_SERIAL_enclosure_door
+  from:
+  - 'off'
+  to:
+  - 'on'
+  id: Close to Open
+- trigger: state
+  entity_id:
+  - binary_sensor.x1c_SERIAL_enclosure_door
+  from:
+  - 'on'
+  to:
+  - 'off'
+  id: Open to close
+conditions:
+- condition: or
+  conditions:
+  - condition: state
+    entity_id: sensor.x1c_SERIAL_print_status
+    state:
+    - finish
+  - condition: state
+    entity_id: sensor.x1c_SERIAL_print_status
+    state:
+    - failed
+  - condition: state
+    entity_id: sensor.x1c_SERIAL_print_status
+    state:
+    - idle
+  enabled: true
+actions:
+- if:
+  - condition: trigger
+    id:
+    - Close to Open
+  then:
+  - type: turn_on
+    device_id: DEVICE_ID_5
+    entity_id: DEVICE_ID_6
+    domain: light
+  else:
+  - type: turn_off
+    device_id: DEVICE_ID_5
+    entity_id: DEVICE_ID_6
+    domain: light
+mode: single

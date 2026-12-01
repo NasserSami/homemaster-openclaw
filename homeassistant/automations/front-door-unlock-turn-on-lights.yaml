@@ -1,0 +1,28 @@
+alias: Front Door Unlock - Turn On Lights
+description: Turn on hallway light when front door unlocks (off after 10 min); after sunset also turn
+  on kitchen and living/dining lights
+triggers:
+- trigger: lock.unlocked
+  target:
+    device_id: DEVICE_ID_8
+  options:
+    behavior: each
+    for: 00:00:00
+conditions: []
+actions:
+- action: light.turn_on
+  metadata: {}
+  data: {}
+  target:
+    entity_id: light.hallway_hallway_light
+- delay:
+    hours: 0
+    minutes: 10
+    seconds: 0
+    milliseconds: 0
+- action: light.turn_off
+  metadata: {}
+  data: {}
+  target:
+    entity_id: light.hallway_hallway_light
+mode: restart

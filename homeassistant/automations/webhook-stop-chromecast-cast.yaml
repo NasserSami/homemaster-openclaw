@@ -1,0 +1,14 @@
+alias: 'Webhook: Stop Chromecast Cast'
+description: Triggered by HTTP Shortcuts widget to stop Chromecast
+triggers:
+- platform: webhook
+  webhook_id: stop_chromecast_cast
+  allowed_methods:
+  - POST
+  - GET
+conditions: []
+actions:
+- data:
+    entity_id: media_player.living_room_chromecast
+  action: media_player.media_stop
+mode: single

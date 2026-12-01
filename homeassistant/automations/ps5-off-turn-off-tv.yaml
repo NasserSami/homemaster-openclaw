@@ -1,0 +1,22 @@
+alias: PS5 Off — Turn Off TV
+description: ''
+triggers:
+- trigger: switch.turned_off
+  target:
+    entity_id: switch.ps5_power
+  options:
+    behavior: each
+    for: 00:00:00
+conditions: []
+actions:
+- action: media_player.turn_off
+  metadata: {}
+  target:
+    device_id: DEVICE_ID_7
+  data: {}
+- action: automation.turn_on
+  metadata: {}
+  target:
+    entity_id: automation.motion_lighting_dining
+  data: {}
+mode: single

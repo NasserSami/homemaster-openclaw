@@ -1,0 +1,70 @@
+alias: 'Motion Lighting: Dining/Living Room'
+description: Presence turns the light on only when the room lux is below input_number threshold (daylight
+  gate). Lux dropping below the threshold while occupied also turns it on. Off after motion timeout.
+triggers:
+- trigger: state
+  entity_id: binary_sensor.presence_sensor_dining_room_presence
+  id: generated-q6QQ
+- trigger: state
+  entity_id: binary_sensor.presence_sensor_living_room_presence
+  id: generated-q0TF
+- trigger: numeric_state
+  entity_id: sensor.presence_sensor_light_sensor
+  below: input_number.motion_lights_lux_threshold
+  id: dark
+conditions:
+- condition: or
+  conditions:
+  - condition: trigger
+    id:
+    - generated-q6QQ
+    - generated-q0TF
+  - condition: or
+    conditions:
+    - condition: state
+      entity_id: binary_sensor.presence_sensor_dining_room_presence
+      state: 'on'
+    - condition: state
+      entity_id: binary_sensor.presence_sensor_living_room_presence
+      state: 'on'
+actions:
+- choose:
+  - conditions:
+    - condition: or
+      conditions:
+      - condition: state
+        entity_id: binary_sensor.presence_sensor_dining_room_presence
+        state: 'on'
+      - condition: state
+        entity_id: binary_sensor.presence_sensor_living_room_presence
+        state: 'on'
+    - condition: template
+      value_template: '{{ states(''sensor.presence_sensor_light_sensor'') | float(0) < states(''input_number.motion_lights_lux_threshold'')
+        | float(100) }}'
+    sequence:
+    - action: light.turn_on
+      metadata: {}
+      target:
+        device_id: DEVICE_ID_2
+      data: {}
+  - conditions:
+    - condition: trigger
+      id:
+      - generated-q6QQ
+      - generated-q0TF
+    - condition: and
+      conditions:
+      - condition: state
+        entity_id: binary_sensor.presence_sensor_dining_room_presence
+        state: 'off'
+      - condition: state
+        entity_id: binary_sensor.presence_sensor_living_room_presence
+        state: 'off'
+    sequence:
+    - delay:
+        minutes: '{{ states(''input_number.motion_timeout'') | int }}'
+    - action: light.turn_off
+      data: {}
+      target:
+        entity_id: light.living_room_dinning_room_light
+mode: restart

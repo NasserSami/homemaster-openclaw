@@ -1,0 +1,34 @@
+alias: 'Bin Full Alert: Domestique'
+description: Alerts every 2 hours when bin is full
+triggers:
+- trigger: state
+  entity_id:
+  - binary_sensor.domestique_bin_full
+  to:
+  - 'on'
+conditions: []
+actions:
+- action: tts.speak
+  data:
+    cache: true
+    media_player_entity_id: media_player.home_announcements
+    message: Please empty domestique's bin, it's full!
+  target:
+    device_id: DEVICE_ID_1
+- repeat:
+    while:
+    - condition: template
+      value_template: '{{ state_attr(''vacuum.domestique'', ''bin_full'') == true }}'
+    sequence:
+    - delay:
+        hours: 2
+    - condition: template
+      value_template: '{{ state_attr(''vacuum.domestique'', ''bin_full'') == true }}'
+    - action: tts.speak
+      data:
+        cache: true
+        media_player_entity_id: media_player.home_announcements
+        message: Please empty domestique's bin, it's full!
+      target:
+        device_id: DEVICE_ID_1
+mode: single

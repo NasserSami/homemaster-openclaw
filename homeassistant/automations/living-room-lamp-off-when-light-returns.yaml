@@ -1,0 +1,17 @@
+alias: Living Room Lamp — Off when Light Returns
+description: Turn off lamp when sun rises above 15 degrees elevation (real daylight). Avoids using the
+  illuminance sensor which the lamp contaminates.
+triggers:
+- platform: numeric_state
+  entity_id: sun.sun
+  attribute: elevation
+  above: 15
+conditions:
+- condition: state
+  entity_id: light.living_room_lamp
+  state: 'on'
+actions:
+- target:
+    entity_id: light.living_room_lamp
+  action: light.turn_off
+mode: single

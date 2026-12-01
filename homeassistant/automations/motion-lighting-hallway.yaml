@@ -1,0 +1,43 @@
+alias: 'Motion Lighting: Hallway'
+description: ''
+triggers:
+- trigger: state
+  entity_id:
+  - binary_sensor.presence_sensor_fp2_6c51_presence_sensor_4
+conditions: []
+actions:
+- if:
+  - condition: light.is_off
+    target:
+      device_id: DEVICE_ID_4
+    options:
+      behavior: any
+      for: 00:00:00
+  then:
+  - action: light.turn_on
+    metadata: {}
+    data: {}
+    target:
+      entity_id: light.hallway_hallway_light
+  - delay:
+      hours: 0
+      minutes: 10
+      seconds: 0
+      milliseconds: 0
+  - action: light.turn_off
+    metadata: {}
+    data: {}
+    target:
+      device_id: DEVICE_ID_4
+  else:
+  - delay:
+      hours: 0
+      minutes: 10
+      seconds: 0
+      milliseconds: 0
+  - action: light.turn_off
+    metadata: {}
+    data: {}
+    target:
+      device_id: DEVICE_ID_4
+mode: restart

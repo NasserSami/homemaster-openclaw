@@ -1,0 +1,10 @@
+#!/bin/bash
+# Run by haos-watchdog after the ha hostname moves: ha-ip-changed <old_ip> <new_ip>
+# Updates the few places that must hold a literal IP (links opened from other devices).
+old="$1"; new="$2"; [ -n "$old" ] && [ -n "$new" ] || exit 1
+W=/home/user/.openclaw/workspace
+for f in "$W/hardware-dashboard/server.py" "$W/security-dashboard/server.py"; do
+    sed -i "s#http://${old//./\\.}:8123#http://$new:8123#g" "$f"
+done
+systemctl --user try-restart hardware-dashboard.service security-dashboard.service 2>/dev/null
+exit 0

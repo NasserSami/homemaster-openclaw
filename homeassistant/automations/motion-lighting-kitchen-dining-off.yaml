@@ -1,0 +1,21 @@
+alias: 'Motion Lighting: Kitchen & Dining Off'
+description: Turns off kitchen and dining lights when no motion is detected at home.
+triggers:
+- trigger: state
+  entity_id:
+  - binary_sensor.presence_sensor_home_motion
+conditions:
+- condition: state
+  entity_id: binary_sensor.presence_sensor_home_motion
+  state:
+  - 'off'
+actions:
+- action: light.turn_off
+  metadata: {}
+  target:
+    entity_id:
+    - light.living_room_lamp
+    - light.living_room_dinning_room_light
+    - light.kitchen_light
+  data: {}
+mode: restart

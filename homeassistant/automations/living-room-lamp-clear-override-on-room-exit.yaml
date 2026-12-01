@@ -1,0 +1,16 @@
+alias: Living Room Lamp — Clear Override on Room Exit
+description: When nobody is in the living room, clear the manual override flag so the lamp auto-behaviour
+  resets for next entry.
+triggers:
+- platform: state
+  entity_id: binary_sensor.presence_sensor_living_room_presence
+  to: 'off'
+conditions:
+- condition: state
+  entity_id: input_boolean.living_room_lamp_manual_override
+  state: 'on'
+actions:
+- target:
+    entity_id: input_boolean.living_room_lamp_manual_override
+  action: input_boolean.turn_off
+mode: single

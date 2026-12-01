@@ -1,0 +1,22 @@
+alias: Living Room Lamp — Detect Manual Off
+description: When lamp is turned off manually (not by an automation), set override flag to block auto-on
+  for 2 hours.
+triggers:
+- platform: state
+  entity_id: light.living_room_lamp
+  to: 'off'
+  not_from:
+  - unavailable
+  - unknown
+conditions:
+- condition: template
+  value_template: '{{ trigger is defined and trigger.to_state.context.parent_id is none }}'
+actions:
+- target:
+    entity_id: input_boolean.living_room_lamp_manual_override
+  action: input_boolean.turn_on
+- delay: 02:00:00
+- target:
+    entity_id: input_boolean.living_room_lamp_manual_override
+  action: input_boolean.turn_off
+mode: restart

@@ -1,0 +1,32 @@
+alias: 'Hallway thermostat: Turn on when below 20°C'
+description: Automatically activates the hallway thermostat when the temperature stays below 20°C for
+  more than one minute.
+triggers:
+- trigger: numeric_state
+  entity_id:
+  - sensor.hallway_thermostat_temperature
+  below: 20
+  for:
+    hours: 0
+    minutes: 1
+    seconds: 0
+conditions:
+- condition: occupancy.is_detected
+  target:
+    entity_id: binary_sensor.presence_sensor_home_motion
+  options:
+    behavior: any
+    for: 00:00:00
+actions:
+- action: climate.set_hvac_mode
+  metadata: {}
+  target:
+    entity_id: climate.hallway_thermostat
+  data:
+    hvac_mode: heat
+- action: climate.turn_on
+  metadata: {}
+  target:
+    entity_id: climate.hallway_thermostat
+  data: {}
+mode: single

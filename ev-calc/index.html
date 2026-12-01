@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f172a">
+<title>Charge or Gas?</title>
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --fg:#e2e8f0; --muted:#94a3b8; --good:#22c55e; --bad:#ef4444; --meh:#eab308; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--fg); }
+  main { max-width:440px; margin:0 auto; padding:20px 16px 40px; }
+  h1 { font-size:1.3rem; margin:0 0 4px; }
+  .sub { color:var(--muted); font-size:.85rem; margin-bottom:16px; }
+  .card { background:var(--card); border-radius:14px; padding:16px; margin-bottom:14px; }
+  label { display:block; font-size:.85rem; color:var(--muted); margin:10px 0 4px; }
+  label:first-child { margin-top:0; }
+  .row { display:flex; align-items:center; gap:8px; }
+  .row span { color:var(--muted); min-width:52px; }
+  input[type=number] { width:100%; font-size:1.6rem; padding:10px 12px; border-radius:10px; border:1px solid #334155; background:#0b1220; color:var(--fg); }
+  .seg { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:4px; }
+  .seg button { padding:9px 4px; border-radius:10px; border:1px solid #334155; background:#0b1220; color:var(--fg); font-size:.85rem; }
+  .seg button.on { background:#334155; border-color:#94a3b8; }
+  #cond { margin-top:10px; font-size:.9rem; line-height:1.4; }
+  #cond small { color:var(--muted); }
+  #verdict { font-size:1.5rem; font-weight:700; margin-bottom:6px; }
+  .stat { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #334155; font-size:.95rem; }
+  .stat:last-child { border-bottom:0; }
+  .stat b { font-variant-numeric:tabular-nums; text-align:right; }
+  details summary { cursor:pointer; color:var(--muted); font-size:.9rem; }
+  .note { color:var(--muted); font-size:.8rem; margin-top:10px; line-height:1.45; }
+  .note a { color:#93c5fd; }
+  ul.note { padding-left:18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>⚡ Charge or ⛽ Gas?</h1>
+  <div class="sub">Tucson PHEV · public Level 2 charger, billed per hour · home city</div>
+
+  <div class="card">
+    <label for="gas">Gas price</label>
+    <div class="row"><input id="gas" type="number" inputmode="decimal" step="0.01" min="0"><span>$/L</span></div>
+    <div class="seg" id="gseg"></div>
+    <div id="gsrc" class="note" style="margin-top:6px">…</div>
+    <details id="glist" style="margin-top:6px"><summary>Nearby stations (GasBuddy)</summary><div id="gstations" class="note"></div></details>
+    <label for="rate">EV charging price</label>
+    <div class="row"><input id="rate" type="number" inputmode="decimal" step="0.05" min="0"><span>$/hr</span></div>
+    <label for="soc">EV battery now</label>
+    <div class="row"><input id="soc" type="number" inputmode="numeric" step="1" min="0" max="100"><span>%</span></div>
+    <div class="seg" style="grid-template-columns:1fr 1fr">
+      <button id="b-live" type="button">🚗 Live from car</button>
+      <button id="b-manual" type="button">✏️ Manual</button>
+    </div>
+    <div id="bsrc" class="note" style="margin-top:6px">…</div>
+    <label>Range, charge time and fuel use</label>
+    <div class="seg" style="grid-template-columns:1fr 1fr">
+      <button id="r-car" type="button">🚗 Car's numbers</button>
+      <button id="r-model" type="button">🌡️ Weather model</button>
+    </div>
+    <div id="rsrc" class="note" style="margin-top:6px">…</div>
+    <label>Weather</label>
+    <div class="seg" id="seg"></div>
+    <div id="cond">…</div>
+  </div>
+
+  <div class="card">
+    <div id="verdict">…</div>
+    <div class="stat"><span>Time to full</span><b id="time"></b></div>
+    <div class="stat"><span>Charging cost this session</span><b id="sess"></b></div>
+    <div class="stat"><span>EV km added</span><b id="km"></b></div>
+    <div class="stat"><span>Hybrid fuel use today</span><b id="cons"></b></div>
+    <div class="stat"><span>EV cost per km</span><b id="evkm"></b></div>
+    <div class="stat"><span>Gas cost per km</span><b id="gaskm"></b></div>
+    <div class="stat"><span>You save per charge</span><b id="save"></b></div>
+    <div class="stat"><span>Break-even gas price</span><b id="be"></b></div>
+    <div class="stat"><span>"Worth the walk" gas price</span><b id="worth"></b></div>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>Car assumptions (tap to edit)</summary>
+      <div class="seg" style="grid-template-columns:1fr 1fr;margin-top:8px"><button type="button" id="a-car">🚗 From car</button><button type="button" id="a-manual">✏️ Manual</button></div>
+      <div class="note" id="asrc" style="margin-top:6px"></div>
+      <label for="hours">Hours to charge from empty (EV range 0 km) to full</label>
+      <div class="row"><input id="hours" type="number" inputmode="decimal" step="0.25" min="0.25"><span>hr</span></div>
+      <label><input id="roundup" type="checkbox"> Charger bills each started hour in full (no per-minute billing)</label>
+      <label for="range">EV range from full, mild weather (15–25°C)</label>
+      <div class="row"><input id="range" type="number" inputmode="decimal" step="1" min="1"><span>km</span></div>
+      <label for="base">Hybrid fuel use in mild weather</label>
+      <div class="row"><input id="base" type="number" inputmode="decimal" step="0.1" min="0.1"><span>L/100km</span></div>
+      <label for="min">Minimum saving to bother walking</label>
+      <div class="row"><input id="min" type="number" inputmode="decimal" step="0.25" min="0"><span>$</span></div>
+      <div class="note">These are mild-weather values; the weather band scales range and fuel use. With "From car" on, each visit refills them from the car's latest Bluelink data, converted back to mild weather, so the Weather model and any fallback start from your car's real numbers. Typing a value switches to Manual.</div>
+    </details>
+    <details style="margin-top:10px">
+      <summary>How the weather adjustment works</summary>
+      <ul class="note">
+        <li><b>Hot, above 25°C:</b> EV range ×0.90, fuel ×1.05 (A/C load).</li>
+        <li><b>Mild, 15–25°C:</b> baseline, ×1.00 / ×1.00.</li>
+        <li><b>Cool, 5–15°C:</b> EV range ×0.88, fuel ×1.08.</li>
+        <li><b>Chilly, 0–5°C:</b> EV range ×0.75, fuel ×1.15.</li>
+        <li><b>Freezing, −10–0°C:</b> EV range ×0.60, fuel ×1.28. AAA measured a 41% EV range loss and a 22.8% hybrid fuel-economy loss at −7°C with the heater on.</li>
+        <li><b>Deep cold, below −10°C:</b> EV range ×0.50, fuel ×1.35. The Tucson PHEV starts the gas engine on its own below about −10°C when you ask for cabin heat, so part of the "EV" range is burned as gas.</li>
+      </ul>
+      <div class="note">Both sides get worse in the cold, but the EV side drops faster, so the break-even gas price goes up in winter. The charging time per session is held constant: on a 7.4 kW Level 2 charger, cold weather mostly cuts how far the charge takes you, not how much goes in.<br><br>
+      Tips that recover winter range: precondition the cabin while still plugged in, and use the heated seat and wheel instead of cabin heat. One Tucson owner keeps almost full EV range at −11°C with cabin heat off.<br><br>
+      <b>Car's estimate:</b> the Tucson stops driving on electricity at about 19% on the battery gauge and keeps that reserve for hybrid mode (Home Assistant shows 0–1 km of EV range at 17–20%). So the page works out km per percent from the car's own "EV range left" over the battery above 19%, then scales it to a full charge. That number already includes your recent driving and the cold, so the weather range factor is skipped. Below about 27% there's too little left to measure, and the page uses the weather model instead.<br><br>
+      Live temperature: <a href="https://open-meteo.com/">Open-Meteo</a>, home city. If it can't be reached, the page uses the home city monthly average.</div>
+    </details>
+    <div class="note">Values are saved on this device. Check your trip computer's hybrid L/100km in mild weather and update it for a sharper answer.</div>
+  </div>
+</main>
+<script>
+// Temperature bands: EV range multiplier (r) and hybrid fuel-use multiplier (f), both vs mild weather.
+const BANDS = [
+  { id:'hot',    name:'☀️ Hot',       lo:25,   r:0.90, f:1.05 },
+  { id:'mild',   name:'🌤️ Mild',      lo:15,   r:1.00, f:1.00 },
+  { id:'cool',   name:'🍂 Cool',      lo:5,    r:0.88, f:1.08 },
+  { id:'chilly', name:'🧥 Chilly',    lo:0,    r:0.75, f:1.15 },
+  { id:'freeze', name:'❄️ Freezing',  lo:-10,  r:0.60, f:1.28 },
+  { id:'deep',   name:'🥶 Deep cold', lo:-999, r:0.50, f:1.35 },
+];
+// home-city monthly mean temperature, °C (Jan..Dec), used when the live fetch fails.
+const MONTHLY = [-6.5,-5.5,-0.5,6.5,13,18,20.5,19.5,15,8.5,2.5,-3];
+const bandFor = t => BANDS.find(b => t >= b.lo);
+
+const DEF = { gas:1.70, rate:2.25, hours:2, range:50, base:6.7, min:1.25, mode:'auto', gmode:'avg', soc:0, bmode:'live', roundup:false, rmode:'car', amode:'car', aupd:null };
+// Battery gauge % at which the Tucson PHEV's EV range reads 0 km and it holds charge for hybrid mode.
+const BUF = 19;
+const KEY = 'evcalc.v2';
+const old = JSON.parse(localStorage.getItem('evcalc.v1') || '{}');
+let s = Object.assign({}, DEF,
+  { gas: old.gas ?? DEF.gas, rate: old.rate ?? DEF.rate, min: old.min ?? DEF.min },
+  JSON.parse(localStorage.getItem(KEY) || '{}'));
+let temp = null, tempSrc = '';
+
+const $ = id => document.getElementById(id);
+const num = ['gas','rate','soc','hours','range','base','min'];
+num.forEach(k => { $(k).value = s[k]; $(k).addEventListener('input', () => {
+  s[k] = parseFloat($(k).value);
+  if (k === 'gas') { s.gmode = 'manual'; applyGas(); }   // typing a price switches to manual
+  if (k === 'soc') { s.bmode = 'manual'; applyCar(); }   // same for the battery level
+  if (['range','hours','base'].includes(k)) s.amode = 'manual';  // and for the car assumptions
+  calc();
+}); });
+$('a-car').onclick = () => { s.amode = 'car'; calc(); };
+$('a-manual').onclick = () => { s.amode = 'manual'; calc(); };
+$('roundup').checked = s.roundup;
+$('roundup').onchange = () => { s.roundup = $('roundup').checked; calc(); };
+
+// EV battery level: live from Home Assistant via /api/car, or typed in.
+let car = null;
+$('b-live').onclick = () => { s.bmode = 'live'; applyCar(); calc(); };
+$('b-manual').onclick = () => { s.bmode = 'manual'; applyCar(); calc(); };
+$('r-car').onclick = () => { s.rmode = 'car'; calc(); };
+$('r-model').onclick = () => { s.rmode = 'model'; calc(); };
+// Full-charge EV range implied by the car's own estimate, or null if it can't be trusted
+// (no live data, or too little battery above the reserve to measure from).
+// Near the reserve it falls back to the last logged reading that could be measured (up to 14 days old).
+function carRange() {
+  const g = car && car.soc != null && car.range_km > 0 && car.soc - BUF >= 8 ? car
+    : car && car.last_good && Date.now() - new Date(car.last_good.updated) < 14 * 864e5 ? car.last_good : null;
+  if (!g) return null;
+  const full = g.range_km / (g.soc - BUF) * (100 - BUF);
+  return { full, text: g === car
+    ? `🔋 Range: car says ${car.range_km} km left at ${car.soc}% → about ${Math.round(full)} km on a full charge`
+    : `🔋 Range: car is too close to its 19% reserve to measure now, so using its last good reading (${g.range_km} km at ${g.soc}%, ${ago(g.updated)}) → about ${Math.round(full)} km on a full charge` };
+}
+// Hours to full from the car's own charge-time estimate, rescaled if the battery % was typed in.
+// Uses the charger it's plugged into when plugged, otherwise its Level 2 station estimate.
+function carHours(soc) {
+  if (!car || car.soc == null) return null;
+  const min = car.plugged ? car.charge_min : car.l2_min;
+  const left = 100 - Math.max(car.soc, BUF);
+  if (!(min > 0) || left < 5) return null;
+  return min / 60 * (100 - Math.max(soc, BUF)) / left;
+}
+// Hybrid L/100km implied by the car's gas range: fuel in the 42 L tank over km it says that fuel covers.
+const TANK_L = 42;
+function carCons() {
+  if (!car || !(car.fuel_pct > 0) || !(car.fuel_range_km > 30)) return null;
+  return car.fuel_pct / 100 * TANK_L / car.fuel_range_km * 100;
+}
+// Keep the "Car assumptions" fields filled from the car, converted back to mild weather with the
+// band for today's live temperature, so the weather model and fallbacks start from real numbers.
+function syncAssumptions(cr, hEmpty, cons) {
+  $('a-car').classList.toggle('on', s.amode === 'car');
+  $('a-manual').classList.toggle('on', s.amode === 'manual');
+  const src = $('asrc');
+  if (s.amode !== 'car') { src.textContent = 'Typed in by you. Tap From car to fill them from Home Assistant.'; return; }
+  const b = bandFor(temp ?? MONTHLY[new Date().getMonth()]);
+  const got = [];
+  if (cr) { s.range = Math.round(cr.full / b.r); got.push('range'); }
+  if (hEmpty) { s.hours = Math.round(hEmpty * 4) / 4; got.push('charge time'); }
+  if (cons) { s.base = Math.round(cons / b.f * 10) / 10; got.push('fuel use'); }
+  ['range','hours','base'].forEach(k => { if (document.activeElement !== $(k)) $(k).value = s[k]; });
+  if (got.length) s.aupd = car.updated;
+  src.textContent = got.length
+    ? `From your car (${got.join(', ')}), reported ${ago(s.aupd)}. Range and fuel use are converted to mild weather using today's ${b.name.replace(/^\S+ /, '').toLowerCase()} band (×${b.r.toFixed(2)} / ×${b.f.toFixed(2)}).`
+    : s.aupd ? `Car data unavailable; keeping the values from the car's report ${ago(s.aupd)}.`
+    : 'Car data unavailable; using default values.';
+}
+function applyCar() {
+  $('b-live').classList.toggle('on', s.bmode === 'live');
+  $('b-manual').classList.toggle('on', s.bmode === 'manual');
+  const src = $('bsrc');
+  if (s.bmode === 'manual') { src.textContent = 'Manual battery level. Tap Live from car to read it from Home Assistant.'; return; }
+  if (!car) { src.textContent = 'Reading the car from Home Assistant…'; return; }
+  if (car.soc == null) { src.textContent = "Car data unavailable; using the last value. Type a level to override."; return; }
+  s.soc = car.soc; $('soc').value = car.soc;
+  src.textContent = `Hyundai Bluelink via Home Assistant · car's own estimate ${car.range_km ?? '?'} km left · reported ${ago(car.updated)}`;
+}
+
+// Gas price source: GasBuddy (refreshed every 30 min on the server into gas.json) or manual.
+let gb = null;
+const GMODES = [
+  { id:'avg',    name:'📊 Area avg' },
+  { id:'near',   name:'⛽ Across st.' },
+  { id:'manual', name:'✏️ Manual' },
+];
+GMODES.forEach(m => {
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.id = 'g-' + m.id; btn.textContent = m.name;
+  btn.onclick = () => { s.gmode = m.id; applyGas(); calc(); };
+  $('gseg').appendChild(btn);
+});
+const ago = iso => { const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  return m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; };
+function applyGas() {
+  GMODES.forEach(m => $('g-' + m.id).classList.toggle('on', s.gmode === m.id));
+  const src = $('gsrc');
+  if (s.gmode === 'manual') { src.textContent = 'Manual price. Tap Area avg or Across st. for live GasBuddy prices.'; return; }
+  if (!gb) { src.textContent = 'Live price unavailable right now; using the last value. Type a price to override.'; return; }
+  const n = gb.nearest;
+  s.gas = s.gmode === 'near' ? n.price : gb.average;
+  $('gas').value = s.gas.toFixed(3);
+  src.textContent = s.gmode === 'near'
+    ? `${n.name}, ${n.address} (${n.km} km) · posted ${Math.round(n.age_h)} h ago`
+    : `Average of ${gb.stations.length} stations within 2.5 km · cheapest ${gb.cheapest.name} $${gb.cheapest.price.toFixed(3)} · updated ${ago(gb.updated)}`;
+}
+
+const seg = $('seg');
+[{ id:'auto', name:'📍 Auto' }, ...BANDS].forEach(b => {
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.id = 'm-' + b.id; btn.textContent = b.name;
+  btn.onclick = () => { s.mode = b.id; calc(); };
+  seg.appendChild(btn);
+});
+
+const money = v => '$' + v.toFixed(2);
+const cents = v => (v * 100).toFixed(1) + '¢';
+
+function calc() {
+  localStorage.setItem(KEY, JSON.stringify(s));
+  [{id:'auto'}, ...BANDS].forEach(b => $('m-' + b.id).classList.toggle('on', s.mode === b.id));
+
+  let band, cond;
+  if (s.mode === 'auto') {
+    const t = temp ?? MONTHLY[new Date().getMonth()];
+    const src = temp != null ? tempSrc : 'monthly average (live temp unavailable)';
+    band = bandFor(t);
+    cond = `${band.name} · ${t.toFixed(0)}°C <small>(${src})</small>`;
+  } else {
+    band = BANDS.find(b => b.id === s.mode);
+    cond = `${band.name} <small>(set manually · tap Auto for live weather)</small>`;
+  }
+  cond += `<br><small>EV range ×${band.r.toFixed(2)} · fuel use ×${band.f.toFixed(2)}</small>`;
+  $('cond').innerHTML = cond;
+
+  const ok = num.every(k => isFinite(s[k])) && s.range > 0 && s.base > 0 && s.hours > 0 && s.soc >= 0 && s.soc <= 100;
+  if (!ok) { $('verdict').textContent = 'Enter all values'; $('verdict').style.color = 'var(--muted)'; return; }
+
+  // Share of the usable battery (gauge 19–100%) still to charge. Level 2 charging is close to linear.
+  const fill = (100 - Math.max(s.soc, BUF)) / (100 - BUF);
+  $('r-car').classList.toggle('on', s.rmode === 'car');
+  $('r-model').classList.toggle('on', s.rmode === 'model');
+  const wantCar = s.rmode === 'car';
+  const cr = carRange(), cH = carHours(s.soc), cC = carCons();
+  syncAssumptions(cr, carHours(0), cC);
+  const carFull = wantCar && cr ? cr.full : null, carH = wantCar ? cH : null, carC = wantCar ? cC : null;
+  const full = carFull ?? s.range * band.r;
+  const lines = [];
+  lines.push(carFull != null ? cr.text
+    : `🔋 Range: ${s.range} km × ${band.r.toFixed(2)} weather = ${Math.round(full)} km on a full charge` +
+      (wantCar ? (car && car.soc != null ? ' (car too close to its 19% reserve to measure)' : ' (no live car data)') : ''));
+  lines.push(carH != null
+    ? `⏱️ Charge time: car's own estimate, ${car.plugged ? car.charge_min + ' min on the charger it\'s plugged into' : car.l2_min + ' min on a Level 2 station'} from ${car.soc}%`
+    : `⏱️ Charge time: ${s.hours} h from empty, scaled to the battery left`);
+  lines.push(carC != null
+    ? `⛽ Hybrid fuel use: car has ${car.fuel_pct}% of 42 L for ${car.fuel_range_km} km → ${carC.toFixed(1)} L/100km`
+    : `⛽ Hybrid fuel use: ${s.base} L/100km × ${band.f.toFixed(2)} weather`);
+  if (car && car.charging) lines.push(`🔌 Plugged in and charging now (as of ${new Date(car.updated).toLocaleTimeString([], { hour:'numeric', minute:'2-digit' })})`);
+  $('rsrc').innerHTML = lines.join('<br>');
+  if (fill < 0.05) {
+    ['time','sess','km','cons','evkm','gaskm','save','be','worth'].forEach(i => $(i).textContent = '—');
+    const v = $('verdict'); v.textContent = '🔋 Already full — no need to charge'; v.style.color = 'var(--muted)';
+    return;
+  }
+  const hrs = carH ?? s.hours * fill;
+  const billed = s.roundup ? Math.ceil(hrs) : hrs;
+  const km = full * fill;                     // km this session adds
+  const cons = carC ?? s.base * band.f;
+  const sess = s.rate * billed;
+  const evkm = sess / km;
+  const gaskm = s.gas * cons / 100;
+  const save = (gaskm - evkm) * km;          // gas cost for the same km minus charging cost
+  const be = evkm * 100 / cons;              // gas $/L where costs are equal
+  const worth = (sess + s.min) / km * 100 / cons;
+
+  const hm = h => Math.floor(h) + 'h' + String(Math.round((h % 1) * 60)).padStart(2, '0');
+  $('time').textContent = hm(hrs) + (s.roundup && billed !== hrs ? ` (billed ${billed}h)` : '');
+  $('sess').textContent = money(sess);
+  $('km').textContent = '≈ ' + Math.round(km) + ' km';
+  $('cons').textContent = cons.toFixed(1) + ' L/100km';
+  $('evkm').textContent = cents(evkm);
+  $('gaskm').textContent = cents(gaskm);
+  $('save').textContent = (save >= 0 ? '' : '−') + money(Math.abs(save));
+  $('be').textContent = money(be) + '/L';
+  $('worth').textContent = money(worth) + '/L';
+  const v = $('verdict');
+  if (save >= s.min) { v.textContent = '⚡ Charge — worth it'; v.style.color = 'var(--good)'; }
+  else if (save > 0) { v.textContent = '🤏 Cheaper, but barely'; v.style.color = 'var(--meh)'; }
+  else { v.textContent = '⛽ Just use gas'; v.style.color = 'var(--bad)'; }
+}
+applyGas();
+applyCar();
+calc();
+
+fetch('api/car', { cache: 'no-store' }).then(r => r.json())
+  .then(d => { car = d.error ? { soc: null } : d; applyCar(); calc(); })
+  .catch(() => { car = { soc: null }; applyCar(); });
+
+// Show the last saved prices instantly, then ask the server for a fresh GasBuddy
+// scrape (it skips the scrape if the saved prices are under 10 min old).
+function showGas(d) {
+  if (!d || !d.average) return;
+  gb = d;
+  $('gstations').innerHTML = d.stations.map(x =>
+    `${x.name}, ${x.address} · ${x.km} km · <b>$${x.price.toFixed(3)}</b> · ${Math.round(x.age_h)} h ago`).join('<br>');
+  applyGas(); calc();
+}
+fetch('gas.json', { cache: 'no-store' }).then(r => r.json()).then(showGas).catch(() => applyGas())
+  .finally(() => {
+    if (s.gmode !== 'manual') $('gsrc').textContent += ' · refreshing from GasBuddy…';
+    fetch('api/gas', { cache: 'no-store' }).then(r => r.json())
+      .then(d => { showGas(d); if (d.error && s.gmode !== 'manual') $('gsrc').textContent += ' · live refresh failed, showing last saved'; })
+      .catch(() => applyGas());
+  });
+
+// Live home city weather. Uses today's high/low average when available, so a cold
+// morning doesn't skew the whole day's answer; falls back to the current reading.
+const HOME_LAT = 43.65, HOME_LNG = -79.38; // set to your own coordinates
+fetch(`https://api.open-meteo.com/v1/forecast?latitude=${HOME_LAT}&longitude=${HOME_LNG}&current=temperature_2m&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto`)
+  .then(r => r.json())
+  .then(d => {
+    const now = d.current?.temperature_2m;
+    const hi = d.daily?.temperature_2m_max?.[0], lo = d.daily?.temperature_2m_min?.[0];
+    if (isFinite(hi) && isFinite(lo)) {
+      temp = (hi + lo) / 2;
+      tempSrc = `today's avg, live · now ${Math.round(now)}°C, high ${Math.round(hi)}° / low ${Math.round(lo)}°`;
+    } else if (isFinite(now)) { temp = now; tempSrc = 'live now'; }
+    calc();
+  })
+  .catch(() => {});
+</script>
+</body>
+</html>

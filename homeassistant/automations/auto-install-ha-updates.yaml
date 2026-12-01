@@ -1,0 +1,51 @@
+alias: Auto-install HA updates
+description: Automatically install any update as soon as it becomes available. If an update leaves a 'restart
+  required' repair issue (HACS integrations), notify; the restart itself is done by 'Restart HA for pending
+  updates (3-5 AM)'.
+triggers:
+- value_template: '{{ states.update | selectattr("state", "eq", "on") | list | count > 0 }}'
+  trigger: template
+conditions:
+- condition: template
+  value_template: '{{ states.update | selectattr("state", "eq", "on") | list | count > 0 }}'
+actions:
+- repeat:
+    for_each: '{{ states.update | selectattr("state", "eq", "on") | map(attribute="entity_id") | list
+      }}'
+    sequence:
+    - target:
+        entity_id: '{{ repeat.item }}'
+      action: update.install
+      data: {}
+    - data:
+        title: Update installed
+        message: 'Automatically installed: {{ repeat.item | replace("update.", "") | replace("_update",
+          "") | replace("_", " ") | title }}'
+      action: notify.persistent_notification
+    - action: notify.send_message
+      metadata: {}
+      data:
+        message: 'Automatically installed: {{ repeat.item | replace("update.", "") | replace("_update",
+          "") | replace("_", " ") | title }}'
+        title: Update installed
+      target:
+        entity_id:
+        - notify.phone
+        - notify.pixel_watch_4
+- wait_template: '{{ issues().values() | selectattr(''issue_id'',''search'',''restart_required'') | selectattr(''dismissed_version'',''none'')
+    | list | count > 0 }}'
+  timeout: 00:02:00
+  continue_on_timeout: true
+- if:
+  - condition: template
+    value_template: '{{ wait.completed }}'
+  then:
+  - action: notify.send_message
+    data:
+      title: Restart pending
+      message: An update needs a Home Assistant restart. It will restart automatically between 3 and 5
+        AM.
+    target:
+      entity_id:
+      - notify.phone
+mode: single

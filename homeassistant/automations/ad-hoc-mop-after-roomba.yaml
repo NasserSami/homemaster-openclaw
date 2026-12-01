@@ -1,0 +1,114 @@
+alias: Ad hoc mop after Roomba
+description: While input_boolean.mop_after_roomba is on, Home Debot mops (mop only) every time Domestique
+  finishes a run and has been docked 10 minutes. Skips when the Friday mop in 'Start vacuum when going
+  to sleep' is running. Once a mop actually starts, the toggle turns itself off when the run ends (finished
+  or not). Skips before starting (Home Debot not docked, no mop pad, mode not set, no start) leave it
+  on so the next Roomba run retries. Triggers only on returning->docked (end of mission); a mid-run recharge
+  (cleaning->docked) does not count.
+triggers:
+- trigger: state
+  entity_id: vacuum.domestique
+  from:
+  - returning
+  to: docked
+  for:
+    minutes: 10
+conditions:
+- condition: state
+  entity_id: input_boolean.mop_after_roomba
+  state: 'on'
+- condition: template
+  value_template: '{{ state_attr(''automation.start_vacuum_when_going_to_sleep'',''current'')|int(0) ==
+    0 }}'
+- condition: time
+  after: '23:00:00'
+  before: 06:00:00
+  enabled: false
+- condition: state
+  entity_id: sensor.phone_charger_type
+  state:
+  - wireless
+- condition: state
+  entity_id: sensor.phone_do_not_disturb_sensor
+  state:
+  - priority_only
+actions:
+- if:
+  - condition: not
+    conditions:
+    - condition: state
+      entity_id: vacuum.mop_robot
+      state:
+      - docked
+      - idle
+  then:
+  - action: notify.mobile_app_phone
+    data:
+      title: Ad hoc mop skipped
+      message: Home Debot was not docked when Domestique finished, so it did not mop.
+  - stop: Home Debot not docked
+- if:
+  - condition: state
+    entity_id: binary_sensor.mop_robot_mop_attached
+    state: 'off'
+  then:
+  - action: notify.mobile_app_phone
+    data:
+      title: Ad hoc mop skipped
+      message: Home Debot has no mop pad attached, so it did not mop.
+  - stop: mop not attached
+- action: select.select_option
+  target:
+    entity_id: select.mop_robot_work_mode
+  data:
+    option: mop
+  continue_on_error: true
+- wait_template: '{{ is_state(''select.mop_robot_work_mode'',''mop'') }}'
+  timeout:
+    seconds: 30
+  continue_on_timeout: true
+- if:
+  - condition: template
+    value_template: '{{ wait is defined and not wait.completed }}'
+  then:
+  - action: notify.mobile_app_phone
+    data:
+      title: Ad hoc mop did not start
+      message: Home Debot would not switch to mop-only mode, so nothing was mopped.
+  - stop: work mode not set
+- action: vacuum.start
+  target:
+    entity_id: vacuum.mop_robot
+  continue_on_error: true
+- wait_template: '{{ is_state(''vacuum.mop_robot'',''cleaning'') }}'
+  timeout:
+    minutes: 3
+  continue_on_timeout: true
+- if:
+  - condition: template
+    value_template: '{{ wait is defined and not wait.completed }}'
+  then:
+  - action: notify.mobile_app_phone
+    data:
+      title: Ad hoc mop did not start
+      message: Home Debot did not start within 3 minutes. Error code {{ states('sensor.mop_robot_error')
+        }}.
+  - stop: job not started
+- wait_template: '{{ is_state(''vacuum.mop_robot'',''docked'') }}'
+  timeout:
+    hours: 3
+  continue_on_timeout: true
+- if:
+  - condition: template
+    value_template: '{{ (wait is defined and not wait.completed) or states(''sensor.mop_robot_area_cleaned'')|int(0)
+      == 0 }}'
+  then:
+  - action: notify.mobile_app_phone
+    data:
+      title: Ad hoc mop did not finish
+      message: Home Debot state {{ states('vacuum.mop_robot') }}, {{ states('sensor.mop_robot_area_cleaned')
+        }} ft² cleaned, error code {{ states('sensor.mop_robot_error') }}. Check the clean water tank.
+- action: input_boolean.turn_off
+  target:
+    entity_id: input_boolean.mop_after_roomba
+mode: single

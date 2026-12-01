@@ -1,0 +1,17 @@
+# The key comes from ./.env. When running compose from a shell that already exports
+# QDRANT_API_KEY (e.g. an OpenClaw exec), use: env -u QDRANT_API_KEY docker compose up -d
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.20.2
+    container_name: qdrant
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:6333:6333'
+      - '127.0.0.1:6334:6334'
+    environment:
+      - QDRANT__SERVICE__API_KEY=${QDRANT_API_KEY}
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+volumes:
+  qdrant_data:

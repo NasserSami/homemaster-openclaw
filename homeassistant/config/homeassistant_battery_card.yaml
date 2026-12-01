@@ -1,0 +1,49 @@
+# Home Assistant Battery Status Card
+# Add this to your Lovelace configuration under your dashboard
+
+type: custom:auto-entities
+card:
+  type: entities
+  title: 🔋 Battery Status
+  sort:
+    method: state
+    reverse: true
+  state_color: true
+
+filter:
+  include:
+    - entity_id: 'sensor.airbnb_keypad_battery'
+    - entity_id: 'sensor.airbnb_lock_battery'
+    - entity_id: 'sensor.domestique_battery'
+    - entity_id: 'sensor.door_lock_battery'
+    - entity_id: 'sensor.garage_door_battery'
+    - entity_id: 'sensor.hallway_light_battery'
+    - entity_id: 'sensor.pixel_8_pro_battery_level'
+
+# Alternative: Simple HTML table approach (if you don't have auto-entities custom card)
+---
+
+# Simple card without custom components:
+type: entities
+title: 🔋 Battery Status
+show_header_toggle: false
+entities:
+  - entity: sensor.pixel_8_pro_battery_level
+    name: Pixel 8 Pro
+  - entity: sensor.airbnb_lock_battery
+    name: AirBnb Lock
+  - entity: sensor.airbnb_keypad_battery
+    name: AirBnb Keypad
+  - entity: sensor.door_lock_battery
+    name: Door Lock
+  - entity: sensor.garage_door_battery
+    name: Garage Door
+  - entity: sensor.hallway_light_battery
+    name: Hallway Light
+  - entity: sensor.domestique_battery
+    name: Domestique (Roomba)
+
+# Color coding thresholds:
+# ⚠️ Red (< 20%): Replace soon
+# 🟡 Yellow (20-50%): Keep an eye on
+# 🟢 Green (> 50%): Good

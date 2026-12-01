@@ -1,0 +1,12 @@
+alias: Notify on new HA repair issue
+description: Sends a notification whenever Home Assistant raises a new Repair/issue
+triggers:
+- trigger: event
+  event_type: repairs_issue_registry_updated
+conditions: []
+actions:
+- action: notify.mobile_app_phone
+  data:
+    title: HA needs attention
+    message: A new repair/issue was raised in Home Assistant. Check Settings > System > Repairs.
+mode: single

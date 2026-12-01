@@ -1,0 +1,17 @@
+alias: AMS Desiccant Alert
+description: Notify when AMS actual relative humidity exceeds 25% RH (desiccant needs replacing). Triggers
+  on the real RH% sensor, not the unreliable 1-5 humidity index.
+triggers:
+- trigger: numeric_state
+  entity_id: sensor.x1c_SERIAL_ams_1_humidity
+  above: 25
+  for:
+    minutes: 10
+conditions: []
+actions:
+- action: notify.mobile_app_phone
+  data:
+    title: 🧲 AMS Desiccant Alert
+    message: AMS humidity at {{ states("sensor.x1c_SERIAL_ams_1_humidity") }}% RH — above 25%, time to
+      replace the desiccant pack
+mode: single

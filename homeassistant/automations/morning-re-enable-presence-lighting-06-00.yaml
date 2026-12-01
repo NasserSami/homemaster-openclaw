@@ -1,0 +1,15 @@
+alias: 'Morning: re-enable presence lighting (06:00)'
+description: Every day at 06:00, turns the motion/presence lighting automations back on if any were switched
+  off (the owner, 2026-11-16). Uses the 'Presence lighting' label via script.presence_lighting_set.
+triggers:
+- trigger: time
+  at: 06:00:00
+conditions:
+- condition: template
+  value_template: '{{ label_entities(''presence_lighting'') | select(''match'', ''automation\.'') | select(''is_state'',
+    ''off'') | list | count > 0 }}'
+actions:
+- action: script.presence_lighting_set
+  data:
+    state: 'on'
+mode: single

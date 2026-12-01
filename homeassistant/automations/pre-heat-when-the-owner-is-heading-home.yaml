@@ -1,0 +1,54 @@
+alias: Pre-heat when the owner is heading home
+description: Within 15 km and moving towards home, takes the Nest out of Eco and sets 22 C so the house
+  is warm on arrival.
+triggers:
+- trigger: numeric_state
+  entity_id: sensor.home_owner_distance
+  below: 15000
+- trigger: state
+  entity_id: sensor.home_owner_direction_of_travel
+  to: towards
+conditions:
+- condition: state
+  entity_id: sensor.home_owner_direction_of_travel
+  state: towards
+- condition: numeric_state
+  entity_id: sensor.home_owner_distance
+  below: 15000
+  above: 300
+- condition: not
+  conditions:
+  - condition: state
+    entity_id: person.owner
+    state: home
+- condition: state
+  entity_id: climate.hallway_thermostat
+  state: heat
+- condition: template
+  value_template: '{{ state_attr(''climate.hallway_thermostat'',''preset_mode'') == ''eco'' or (state_attr(''climate.hallway_thermostat'',''temperature'')
+    | float(22)) < 22 }}'
+actions:
+- if:
+  - condition: state
+    entity_id: climate.hallway_thermostat
+    attribute: preset_mode
+    state: eco
+  then:
+  - action: climate.set_preset_mode
+    target:
+      entity_id: climate.hallway_thermostat
+    data:
+      preset_mode: none
+  - delay:
+      seconds: 5
+- action: climate.set_temperature
+  target:
+    entity_id: climate.hallway_thermostat
+  data:
+    temperature: 22
+- action: notify.mobile_app_phone
+  data:
+    title: Heating the house
+    message: You're {{ (states('sensor.home_owner_distance')|float(0)/1000)|round(1) }} km out, thermostat
+      set to 22°C.
+mode: single

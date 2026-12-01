@@ -1,0 +1,21 @@
+alias: Low Battery Alert - All Devices (Auto-Discover)
+description: Automatically notifies when any battery-class sensor drops below 20%. Auto-discovers all
+  battery devices.
+triggers:
+- platform: template
+  value_template: '{{ states.sensor | selectattr("attributes.device_class", "defined") | selectattr("attributes.device_class",
+    "eq", "battery") | selectattr("state", "is_number") | map(attribute="state") | map("float", default=100)
+    | select("lt", 20) | list | length > 0 }}'
+  for: 01:00:00
+conditions: []
+actions:
+- variables:
+    low_battery_devices: "{% set ns = namespace(devices=[]) %}\n{% for s in states.sensor %}\n  {% if\
+      \ s.attributes.get(\"device_class\") == \"battery\" and s.state | is_number and s.state | float(100)\
+      \ < 20 %}\n    {% set ns.devices = ns.devices + [s.name ~ \" (\" ~ s.state ~ \"%)\"] %}\n  {% endif\
+      \ %}\n{% endfor %}\n{{ ns.devices | join(\", \") }}"
+- data:
+    title: Low Battery Alert
+    message: 'Low battery (below 20%): {{ low_battery_devices }}'
+  action: notify.mobile_app_phone
+mode: single

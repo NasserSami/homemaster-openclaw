@@ -1,0 +1,44 @@
+alias: Living Room Lamp — On at Low Light
+description: Turn on lamp when dark + present + no override + TV is truly off (checks both Samsung integrations).
+  Forces a state refresh on both TV entities before trusting their reported power state.
+triggers:
+- entity_id: sensor.presence_sensor_light_sensor
+  below: 30
+  for: 00:01:00
+  trigger: numeric_state
+- entity_id: binary_sensor.presence_sensor_living_room_presence
+  to: 'on'
+  trigger: state
+conditions:
+- condition: state
+  entity_id: light.living_room_lamp
+  state: 'off'
+- condition: state
+  entity_id: input_boolean.living_room_lamp_manual_override
+  state: 'off'
+- condition: state
+  entity_id: binary_sensor.presence_sensor_living_room_presence
+  state: 'on'
+- condition: numeric_state
+  entity_id: sensor.presence_sensor_light_sensor
+  below: 30
+actions:
+- action: homeassistant.update_entity
+  target:
+    entity_id:
+    - media_player.living_room_tv
+    - media_player.tv_living_room_tv
+  data:
+    entity_id:
+    - media_player.tv_living_room_tv
+    - media_player.living_room
+    - media_player.living_room_tv
+- delay: 00:00:02
+- condition: template
+  value_template: '{{ states("media_player.living_room_tv") not in ["on", "playing", "paused", "buffering"]
+    and states("media_player.tv_living_room_tv") not in ["on", "playing", "paused", "idle", "buffering"]
+    }}'
+- target:
+    entity_id: light.living_room_lamp
+  action: light.turn_on
+mode: restart

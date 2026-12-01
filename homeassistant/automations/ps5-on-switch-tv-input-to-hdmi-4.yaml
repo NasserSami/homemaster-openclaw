@@ -1,0 +1,23 @@
+alias: PS5 On —> Switch TV input to HDMI 4
+description: Automatically changes the TV input to HDMI 4 when the PS5 is turned on.
+triggers:
+- trigger: switch.turned_on
+  target:
+    entity_id: switch.ps5_power
+  options:
+    behavior: each
+    for: 00:00:00
+conditions: []
+actions:
+- action: media_player.turn_on
+  metadata: {}
+  target:
+    device_id: DEVICE_ID_7
+  data: {}
+- action: media_player.select_source
+  metadata: {}
+  target:
+    device_id: DEVICE_ID_7
+  data:
+    source: hdmi4
+mode: single

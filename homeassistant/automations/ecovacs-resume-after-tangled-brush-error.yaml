@@ -1,0 +1,60 @@
+alias: 'Ecovacs: resume after tangled brush error'
+description: Resumes the X2 Omni up to 3 times on codes 108 (side brush) and 109 (main brush), then notifies
+  the owner. vacuum.start only resumes from paused; from error it would start a new clean, so paused is
+  required.
+triggers:
+- trigger: state
+  entity_id: vacuum.mop_robot
+  to: error
+conditions: []
+actions:
+- repeat:
+    count: 3
+    sequence:
+    - delay:
+        seconds: 20
+    - if:
+      - condition: template
+        value_template: '{{ states(''sensor.mop_robot_error'') not in [''108'',''109''] }}'
+      then:
+      - stop: Not a tangled brush error
+    - if:
+      - condition: state
+        entity_id: vacuum.mop_robot
+        state: error
+      then:
+      - action: notify.mobile_app_phone
+        data:
+          title: Vacuum stuck in error
+          message: Home Debot reported a tangled brush but never paused, so it was not resumed. Check
+            the brushes.
+      - stop: Stayed in error
+    - if:
+      - condition: template
+        value_template: '{{ not is_state(''vacuum.mop_robot'',''paused'') }}'
+      then:
+      - stop: No longer paused
+    - action: vacuum.start
+      target:
+        entity_id: vacuum.mop_robot
+    - wait_for_trigger:
+      - trigger: state
+        entity_id: vacuum.mop_robot
+        to: error
+      timeout:
+        minutes: 5
+      continue_on_timeout: true
+    - if:
+      - condition: not
+        conditions:
+        - condition: state
+          entity_id: vacuum.mop_robot
+          state: error
+      then:
+      - stop: Resume held
+- action: notify.mobile_app_phone
+  data:
+    title: Vacuum brush really tangled
+    message: Home Debot failed 3 automatic resumes after a tangled brush error. It is paused; check the
+      brushes.
+mode: single

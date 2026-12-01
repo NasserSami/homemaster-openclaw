@@ -1,0 +1,54 @@
+alias: 'Motion Lighting: Kitchen'
+description: Presence turns the light on only when the room lux is below input_number threshold (daylight
+  gate). Lux dropping below the threshold while occupied also turns it on. Off after motion timeout.
+triggers:
+- trigger: state
+  entity_id: binary_sensor.presence_sensor_kitchen_presence
+  id: presence
+- trigger: numeric_state
+  entity_id: sensor.presence_sensor_light_sensor
+  below: input_number.motion_lights_lux_threshold
+  id: dark
+conditions:
+- condition: or
+  conditions:
+  - condition: trigger
+    id: presence
+  - condition: or
+    conditions:
+    - condition: state
+      entity_id: binary_sensor.presence_sensor_kitchen_presence
+      state: 'on'
+actions:
+- choose:
+  - conditions:
+    - condition: or
+      conditions:
+      - condition: state
+        entity_id: binary_sensor.presence_sensor_kitchen_presence
+        state: 'on'
+    - condition: template
+      value_template: '{{ states(''sensor.presence_sensor_light_sensor'') | float(0) < states(''input_number.motion_lights_lux_threshold'')
+        | float(100) }}'
+    sequence:
+    - action: light.turn_on
+      metadata: {}
+      target:
+        device_id: DEVICE_ID_3
+      data: {}
+  - conditions:
+    - condition: trigger
+      id: presence
+    - condition: and
+      conditions:
+      - condition: state
+        entity_id: binary_sensor.presence_sensor_kitchen_presence
+        state: 'off'
+    sequence:
+    - delay:
+        minutes: '{{ states(''input_number.motion_timeout'') | int }}'
+    - action: light.turn_off
+      data: {}
+      target:
+        entity_id: light.kitchen_light
+mode: restart

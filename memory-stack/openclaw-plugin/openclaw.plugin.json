@@ -1,0 +1,22 @@
+{
+  "id": "mem0",
+  "name": "mem0 Memory",
+  "description": "Semantic memory tools backed by the local mem0 vector DB at localhost:8888. Provides memory_add, memory_search, and memory_get_all tools.",
+  "activation": {
+    "onStartup": true
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "apiUrl": {
+        "type": "string",
+        "default": "http://localhost:8888"
+      },
+      "defaultUserId": {
+        "type": "string",
+        "default": "sami"
+      }
+    }
+  }
+}

@@ -1,0 +1,121 @@
+alias: PS5 On —> Living Room Presence Check
+description: Monitors living room devices and PS5 status to manage lighting automations and adjust room
+  state based on occupancy.
+triggers:
+- trigger: state
+  entity_id: binary_sensor.presence_sensor_dining_room_presence
+- trigger: state
+  entity_id: media_player.living_room
+- trigger: state
+  entity_id:
+  - switch.ps5_power
+- trigger: state
+  entity_id: media_player.living_room_chromecast_2
+- trigger: state
+  entity_id: binary_sensor.presence_sensor_living_room_presence
+conditions:
+- condition: illuminance.is_value
+  target:
+    entity_id: sensor.presence_sensor_light_sensor
+  options:
+    for:
+      hours: 0
+      minutes: 0
+      seconds: 10
+    threshold:
+      type: below
+      value:
+        active_choice: number
+        number: 115
+actions:
+- choose:
+  - conditions:
+    - condition: occupancy.is_detected
+      target:
+        entity_id: binary_sensor.presence_sensor_living_room_presence
+      options:
+        behavior: any
+        for: 00:00:00
+    sequence:
+    - if:
+      - condition: or
+        conditions:
+        - condition: media_player.is_playing
+          target:
+            entity_id: media_player.living_room
+          options:
+            behavior: any
+            for: 00:00:00
+        - condition: switch.is_on
+          target:
+            entity_id: switch.ps5_power
+          options:
+            behavior: any
+            for: 00:00:00
+        - condition: media_player.is_playing
+          target:
+            entity_id: media_player.living_room_chromecast
+          options:
+            behavior: any
+            for: 00:00:00
+      then:
+      - action: automation.turn_off
+        metadata: {}
+        target:
+          entity_id: automation.motion_lighting_dining
+        data:
+          stop_actions: true
+      - action: light.turn_off
+        metadata: {}
+        target:
+          entity_id: light.living_room_dinning_room_light
+        data: {}
+      - condition: state
+        state:
+        - 'on'
+        entity_id: binary_sensor.presence_sensor_dining_room_presence
+        for:
+          hours: 0
+          minutes: 0
+          seconds: 10
+      - action: light.turn_on
+        metadata: {}
+        target:
+          entity_id: light.living_room_dinning_room_light
+        data: {}
+      else:
+      - action: automation.turn_on
+        metadata: {}
+        target:
+          entity_id: automation.motion_lighting_dining
+        data: {}
+      - condition: state
+        state:
+        - 'off'
+        entity_id: media_player.living_room_tv
+      - action: light.turn_on
+        metadata: {}
+        target:
+          entity_id: light.living_room_dinning_room_light
+        data: {}
+        enabled: true
+  - conditions:
+    - condition: occupancy.is_detected
+      target:
+        entity_id: binary_sensor.presence_sensor_dining_room_presence
+      options:
+        behavior: any
+        for: 00:00:00
+    - condition: occupancy.is_not_detected
+      target:
+        entity_id: binary_sensor.presence_sensor_living_room_presence
+      options:
+        behavior: any
+        for: 00:00:00
+    sequence:
+    - action: light.turn_on
+      metadata: {}
+      target:
+        device_id: DEVICE_ID_2
+      data: {}
+mode: restart

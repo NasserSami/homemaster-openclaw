@@ -1,0 +1,37 @@
+alias: 'Bedtime: Late Night + No Presence + Wireless Charging'
+description: Auto-run bedtime script after 11pm when home is empty of people and phone is on the wireless
+  charger
+triggers:
+- entity_id: sensor.phone_charger_type
+  to: wireless
+  trigger: state
+- entity_id: binary_sensor.presence_sensor_home_motion
+  to: 'off'
+  for:
+    minutes: 2
+  trigger: state
+- at: '23:00:00'
+  trigger: time
+conditions:
+- condition: time
+  after: '23:00:00'
+  before: 06:00:00
+- condition: state
+  entity_id: binary_sensor.presence_sensor_home_motion
+  state: 'off'
+  enabled: true
+- condition: state
+  entity_id: sensor.phone_charger_type
+  state: wireless
+- condition: zone.in_zone
+  target:
+    entity_id: device_tracker.phone
+  options:
+    for: 00:00:00
+    zone: zone.home
+actions:
+- target:
+    entity_id: script.bedtime
+  action: script.turn_on
+  data: {}
+mode: single

@@ -1,0 +1,71 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}
+body{width:1920px;height:1080px;background:#f7f8fb;font-family:"DejaVu Sans",Arial,sans-serif;color:#1d2433;padding:34px 56px}
+h1{font-size:42px;font-weight:700}
+.sub{font-size:21px;color:#5b6476;margin:8px 0 30px}
+.row{display:flex;align-items:stretch;gap:0}
+.box{flex:1;background:#fff;border-radius:14px;border:2px solid #d9dee8;padding:22px 22px;position:relative;box-shadow:0 2px 6px rgba(20,30,60,.06)}
+.n{position:absolute;top:-17px;left:16px;width:34px;height:34px;border-radius:50%;color:#fff;font-weight:700;font-size:18px;display:flex;align-items:center;justify-content:center}
+.t{font-size:27px;font-weight:700;margin:6px 0 4px}
+.who{font-size:17px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px}
+.d{font-size:19.5px;line-height:1.42;color:#333b4d}
+code{font-family:"DejaVu Sans Mono",monospace;font-size:17px;background:#eef1f6;border-radius:5px;padding:1px 5px}
+.ex{margin-top:12px;font-size:18px;background:#fff7e0;border-left:4px solid #f0b400;padding:6px 9px;border-radius:4px}
+.arr{width:46px;display:flex;align-items:center;justify-content:center;font-size:34px;color:#8a93a6}
+.down{display:flex;justify-content:flex-end;padding:6px 0 6px;font-size:34px;color:#8a93a6;padding-right:190px;height:56px;align-items:center}
+.src .n,.src .who{background:#003b95}.src .who{background:none;color:#003b95}.src{border-color:#9db3dd}
+.mon .n{background:#6b3fd1}.mon .who{color:#6b3fd1}.mon{border-color:#c7b5ef}
+.lck .n{background:#0b8a5f}.lck .who{color:#0b8a5f}.lck{border-color:#a6d9c5}
+.foot{display:flex;gap:22px;margin-top:26px}
+.f{flex:1;background:#eef1f6;border-radius:12px;padding:16px 20px;font-size:19px;line-height:1.4}
+.f b{display:block;font-size:21px;margin-bottom:4px}
+.legend{font-size:18px;display:flex;gap:26px;margin:-16px 0 30px}
+.legend span:before{content:"";display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px;background:var(--c)}
+</style></head><body>
+
+<h1>Booking.com reservation → guest door code in the August app</h1>
+<div class="sub">Fully automatic, no manual steps. Example values follow one booking: Emily Carter, phone +1 (555) 010-9149.</div>
+
+<div class="legend"><span style="--c:#003b95">Booking.com</span><span style="--c:#6b3fd1">My automation (home server)</span><span style="--c:#0b8a5f">August / Yale</span></div>
+<div class="row">
+ <div class="box src"><div class="n">1</div><div class="who">Booking.com</div><div class="t">Guest books</div>
+  <div class="d">Booking.com emails the host a <b>"New booking!"</b> notice. The email holds a link with the reservation ID, but no phone number.</div>
+  <div class="ex">link: <code>booking.html?res_id=5012345678</code></div></div>
+ <div class="arr">➜</div>
+ <div class="box mon"><div class="n">2</div><div class="who">Gmail monitor · every 15 min</div><div class="t">Detect the email</div>
+  <div class="d">Gmail API search:<br><code>from:noreply@booking.com subject:"New booking!"</code><br>Regex pulls the ID: <code>res_id=(\d+)</code>. Already-seen IDs are skipped.</div>
+  <div class="ex">res_id = 5012345678</div></div>
+ <div class="arr">➜</div>
+ <div class="box mon"><div class="n">3</div><div class="who">Playwright (headless Chromium)</div><div class="t">Read the reservation</div>
+  <div class="d">Logs into the host extranet, opens the reservation page, clicks <b>"Show phone number"</b>, then extracts guest name, check-in, check-out and phone.</div>
+  <div class="ex">Emily Carter · Dec 12 → Dec 14 · +1 555 010 9149</div></div>
+ <div class="arr">➜</div>
+ <div class="box mon"><div class="n">4</div><div class="who">Booking → access rule</div><div class="t">Derive the code</div>
+  <div class="d"><b>PIN = last 4 digits of the guest's phone</b> (easy for them to remember).<br>Window: check-in day 2:00 PM → checkout day 12:30 PM, sent as UTC.</div>
+  <div class="ex">PIN <b>9149</b> · 2026-12-12T19:00Z → 12-14T17:30Z</div></div>
+</div>
+
+<div class="down">⬇</div>
+
+<div class="row" style="flex-direction:row-reverse">
+ <div class="box mon"><div class="n">5</div><div class="who">august_booking_pin.py</div><div class="t">Authenticate + safety check</div>
+  <div class="d">Uses a cached August token; if expired, logs in from the encrypted vault and reads the email verification code automatically.<br><code>GET /locks/{id}/pins</code> → if PIN 9149 already exists, <b>skip</b> (idempotent).</div></div>
+ <div class="arr">⬅</div>
+ <div class="box lck"><div class="n">6</div><div class="who">August cloud API</div><div class="t">Create guest + PIN</div>
+  <div class="d"><code>POST /users</code> → new guest user "Emily Carter"<br><code>POST /locks/{id}/pins</code><br><code>action: load · accessType: temporary</code><br><code>accessTimes: DTSTART=…;DTEND=…</code></div></div>
+ <div class="arr">⬅</div>
+ <div class="box lck"><div class="n">7</div><div class="who">Smart lock</div><div class="t">Code lands on the door</div>
+  <div class="d">August pushes the command to the lock through its bridge. The PIN state moves <code>loading</code> → <code>loaded</code> once the lock has it.</div></div>
+ <div class="arr">⬅</div>
+ <div class="box lck"><div class="n">8</div><div class="who">August app</div><div class="t">Guest appears in Guest List</div>
+  <div class="d">"Emily Carter", PIN 9149, access only during the stay. Outside that window the keypad rejects the code.</div>
+  <div class="ex">+ Telegram to me: 🔑 PIN 9149 programmed</div></div>
+</div>
+
+<div class="foot">
+ <div class="f"><b>72 h before check-in</b>Booking.com often hides the phone until close to arrival. A one-shot job re-reads it then and adds the PIN.</div>
+ <div class="f"><b>Modified booking</b>If check-in moves, the old PIN (or its pending 72 h job) is removed and replaced.</div>
+ <div class="f"><b>Cancellation</b>A "cancelled" email removes the PIN. It only ever deletes <i>temporary</i> codes, never permanent ones.</div>
+ <div class="f"><b>Token expiry</b>A nightly job re-validates the August login before it can block a booking.</div>
+</div>
+</body></html>

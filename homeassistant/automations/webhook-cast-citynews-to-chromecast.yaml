@@ -1,0 +1,16 @@
+alias: 'Webhook: Cast CityNews to Chromecast'
+description: Triggered by HTTP Shortcuts widget to cast CityNews Toronto live to the living room Chromecast
+triggers:
+- platform: webhook
+  webhook_id: cast_citynews_chromecast
+  allowed_methods:
+  - POST
+  - GET
+conditions: []
+actions:
+- data:
+    entity_id: media_player.living_room_chromecast
+    media_content_id: https://citynewsregional.akamaized.net/hls/live/1024052/Regional_Live_7/master.m3u8
+    media_content_type: video/mp4
+  action: media_player.play_media
+mode: single

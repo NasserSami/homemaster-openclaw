@@ -1,0 +1,155 @@
+alias: Start vacuum when going to sleep
+description: When the Pixel is on the wireless charger with DND on, run Domestique (vacuum only) every
+  night. Friday nights (Fri 23:00 to Sat 04:00) Home Debot then mops the whole map (mop-only work mode,
+  vacuum.start) once Domestique has been docked 10 minutes. Max once per 12h.
+triggers:
+- trigger: state
+  entity_id:
+  - sensor.phone_charger_type
+  to:
+  - wireless
+  for:
+    hours: 0
+    minutes: 0
+    seconds: 5
+- trigger: time
+  at: '23:00:00'
+conditions:
+- condition: state
+  entity_id: vacuum.domestique
+  state:
+  - docked
+  - idle
+- condition: template
+  value_template: '{% set lt = state_attr(''automation.start_vacuum_when_going_to_sleep'', ''last_triggered'')
+    %}{{ lt is none or (now() - lt) > timedelta(hours=12) }}'
+- condition: zone.in_zone
+  target:
+    entity_id: device_tracker.phone
+  options:
+    behavior: any
+    for: 00:00:00
+    zone: zone.home
+- condition: time
+  after: '23:00:00'
+  before: 06:00:00
+- condition: state
+  entity_id: sensor.phone_charger_type
+  state:
+  - wireless
+- condition: state
+  entity_id: sensor.phone_do_not_disturb_sensor
+  state:
+  - priority_only
+- condition: state
+  entity_id: binary_sensor.presence_sensor_home_motion
+  state:
+  - 'off'
+actions:
+- action: vacuum.start
+  metadata: {}
+  target:
+    entity_id: vacuum.domestique
+  data: {}
+- if:
+  - condition: template
+    value_template: '{{ (now() - timedelta(hours=5)).weekday() == 4 }}'
+  then:
+  - wait_template: '{{ is_state(''vacuum.domestique'',''cleaning'') }}'
+    timeout:
+      minutes: 5
+    continue_on_timeout: true
+  - if:
+    - condition: template
+      value_template: '{{ wait is defined and not wait.completed }}'
+    then:
+    - action: notify.mobile_app_phone
+      data:
+        title: Friday mop skipped
+        message: Domestique never started, so Home Debot did not mop.
+    - stop: Domestique did not start
+  - wait_for_trigger:
+    - trigger: state
+      entity_id: vacuum.domestique
+      to: docked
+      for:
+        minutes: 10
+      from: returning
+    timeout:
+      hours: 4
+    continue_on_timeout: true
+  - if:
+    - condition: template
+      value_template: '{{ wait is defined and wait.trigger is none }}'
+    then:
+    - action: notify.mobile_app_phone
+      data:
+        title: Friday mop skipped
+        message: Domestique did not get back to its dock within 4 hours, so Home Debot did not mop.
+    - stop: Domestique did not finish
+  - if:
+    - condition: not
+      conditions:
+      - condition: state
+        entity_id: vacuum.mop_robot
+        state:
+        - docked
+        - idle
+    then:
+    - action: notify.mobile_app_phone
+      data:
+        title: Friday mop skipped
+        message: Home Debot was not docked when Domestique finished, so it did not mop.
+    - stop: Home Debot not docked
+  - action: select.select_option
+    target:
+      entity_id: select.mop_robot_work_mode
+    data:
+      option: mop
+    continue_on_error: true
+  - wait_template: '{{ is_state(''select.mop_robot_work_mode'',''mop'') }}'
+    timeout:
+      seconds: 30
+    continue_on_timeout: true
+  - if:
+    - condition: template
+      value_template: '{{ wait is defined and not wait.completed }}'
+    then:
+    - action: notify.mobile_app_phone
+      data:
+        title: Friday mop did not start
+        message: Home Debot would not switch to mop-only mode, so nothing was mopped.
+    - stop: work mode not set
+  - action: vacuum.start
+    target:
+      entity_id: vacuum.mop_robot
+    continue_on_error: true
+  - wait_template: '{{ is_state(''vacuum.mop_robot'',''cleaning'') }}'
+    timeout:
+      minutes: 3
+    continue_on_timeout: true
+  - if:
+    - condition: template
+      value_template: '{{ wait is defined and not wait.completed }}'
+    then:
+    - action: notify.mobile_app_phone
+      data:
+        title: Friday mop did not start
+        message: 'Home Debot did not start the mop within 3 minutes, so nothing was mopped. Error code:
+          {{ states(''sensor.mop_robot_error'') }}.'
+    - stop: job not started
+  - wait_template: '{{ is_state(''vacuum.mop_robot'',''docked'') }}'
+    timeout:
+      hours: 3
+    continue_on_timeout: true
+  - if:
+    - condition: template
+      value_template: '{{ (wait is defined and not wait.completed) or states(''sensor.mop_robot_area_cleaned'')|int(0)
+        == 0 }}'
+    then:
+    - action: notify.mobile_app_phone
+      data:
+        title: Friday mop did not finish
+        message: Home Debot state {{ states('vacuum.mop_robot') }}, {{ states('sensor.mop_robot_area_cleaned')
+          }} ft² cleaned, error code {{ states('sensor.mop_robot_error') }}. Check the clean water tank.
+mode: single

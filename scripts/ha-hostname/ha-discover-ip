@@ -1,0 +1,9 @@
+#!/bin/bash
+# Prints the current IPv4 of the HAOS VM, found by its MAC address. No root needed
+# (libvirt group + passwordless arp-scan). Exit 1 if not found.
+MAC="52:54:00:ed:38:af"
+ip=$(virsh -c qemu:///system domifaddr haos --source arp 2>/dev/null | awk -v m="$MAC" 'tolower($2)==m && $3=="ipv4"{split($4,a,"/"); print a[1]; exit}')
+[ -z "$ip" ] && ip=$(ip -4 neigh show dev br0 2>/dev/null | awk -v m="$MAC" 'tolower($5)==m{print $1; exit}')
+[ -z "$ip" ] && ip=$(sudo -n /usr/bin/arp-scan --localnet -I br0 2>/dev/null | awk -v m="$MAC" 'tolower($2)==m{print $1; exit}')
+[ -n "$ip" ] || exit 1
+echo "$ip"

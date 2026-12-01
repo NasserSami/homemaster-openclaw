@@ -1,0 +1,24 @@
+#!/bin/bash
+# ha-hosts-set <ip> : sets the "ha" hostname in /etc/hosts (the single source of truth
+# for the Home Assistant VM address on this Beelink). Installed root-owned at
+# /usr/local/sbin/ha-hosts-set and allowed via /etc/sudoers.d/ha-hosts-set.
+set -euo pipefail
+ip="${1:-}"
+# Only private LAN addresses on the home subnet are accepted
+if ! [[ "$ip" =~ ^192\.168\.2\.([0-9]{1,3})$ ]] || [ "${BASH_REMATCH[1]}" -lt 2 ] || [ "${BASH_REMATCH[1]}" -gt 254 ]; then
+    echo "refusing: '$ip' is not a 192.168.1.x host address" >&2
+    exit 2
+fi
+MARK="# managed-by ha-hosts-set"
+current=$(awk -v m="$MARK" 'index($0,m){print $1}' /etc/hosts)
+if [ "$current" = "$ip" ]; then
+    echo "unchanged: ha -> $ip"
+    exit 0
+fi
+tmp=$(mktemp /etc/hosts.ha.XXXXXX)
+grep -vF "$MARK" /etc/hosts > "$tmp" || true
+printf '%s\tha ha.home %s\n' "$ip" "$MARK" >> "$tmp"
+chmod 644 "$tmp"
+mv "$tmp" /etc/hosts
+logger -t ha-hosts-set "ha changed ${current:-none} -> $ip"
+echo "updated: ha ${current:-none} -> $ip"
