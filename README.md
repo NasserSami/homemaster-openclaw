@@ -4,7 +4,7 @@ HomeMaster is a personal AI assistant that runs around the clock on a small home
 
 This repo accompanies a recorded demo. The sections below follow the order of the video, so you can read along with it.
 
-> **Demo video** (about 7 minutes). Link goes here once uploaded.
+> **Demo video** (about 7 minutes). https://youtu.be/MRUGikqSp8Q
 
 > Sanitized copy. API keys, tokens, personal data, addresses and IPs have been removed or replaced with placeholders. Secrets are always read from an env file at runtime and never committed.
 
