@@ -42,7 +42,7 @@ jsonschema-specifications==2025.9.1
 loguru==0.7.3
 markdown-it-py==4.2.0
 markupsafe==3.0.4
-mcp==1.27.0
+mcp==1.30.0
 mcp-types==2.3.0
 mdurl==0.1.2
 mem0ai==2.2.1
